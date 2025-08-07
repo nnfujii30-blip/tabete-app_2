@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TABETE - Community Resource Sharing</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg { background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%); }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        .tab-active { background: rgba(255,255,255,0.2); }
+        .approval-badge { background: linear-gradient(45deg, #10b981, #059669); }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg">
+    <div id="app" class="min-h-screen">
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="min-h-screen flex items-center justify-center">
+            <div class="text-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
+                <p class="text-white text-lg">Firebase接続中...</p>
+            </div>
+        </div>
+
+        <!-- Auth Screen -->
+        <div id="auth-screen" class="min-h-screen hidden">
+            <div class="max-w-md mx-auto p-6">
+                <div class="text-center mb-8 pt-20">
+                    <h1 class="text-4xl font-bold text-white mb-4">TABETE</h1>
+                    <p class="text-white text-lg">Share resources, Build community</p>
+                    <p class="text-blue-200 text-sm mt-2">💳 Stripe決済統合版</p>
+                </div>
+
+                <!-- Welcome Screen -->
+                <div id="welcome-card" class="bg-white rounded-2xl shadow-xl p-8 text-center">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-6">Welcome to TABETE</h2>
+                    <p class="text-gray-600 mb-8">Join our community to start sharing resources</p>
+                    
+                    <div class="space-y-4">
+                        <button onclick="showAuthForm(true)" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors duration-200">
+                            Login
+                        </button>
+                        <button onclick="showAuthForm(false)" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-lg transition-colors duration-200">
+                            Sign Up
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Auth Form -->
+                <div id="auth-form" class="bg-white rounded-2xl shadow-xl p-8 hidden">
+                    <h2 id="auth-title" class="text-2xl font-semibold text-gray-800 mb-6 text-center">Login</h2>
+                    
+                    <div class="space-y-4">
+                        <input type="email" id="auth-email" placeholder="Email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <input type="password" id="auth-password" placeholder="Password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <input type="password" id="auth-confirm" placeholder="Confirm Password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent hidden">
+                        
+                        <button onclick="handleAuth()" id="auth-submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors duration-200">
+                            Login
+                        </button>
+                    </div>
+                    
+                    <div class="mt-6 text-center">
+                        <button onclick="toggleAuthMode()" id="auth-toggle" class="text-blue-600 hover:text-blue-800 font-medium">
+                            Don't have an account? Sign up
+                        </button>
+                    </div>
+                    
+                    <div class="mt-4 text-center">
+                        <button onclick="showWelcome()" class="text-gray-500 hover:text-gray-700">Back</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App Screen -->
+        <div id="main-screen" class="min-h-screen hidden">
+            <div class="max-w-md mx-auto p-6">
+                <!-- Header -->
+                <div class="text-center mb-6 pt-6">
+                    <h1 class="text-3xl font-bold text-white mb-2">TABETE</h1>
+                    <p class="text-white">Share resources, Build community</p>
+                    <div class="mt-4 flex items-center justify-between bg-white/10 backdrop-blur rounded-lg px-4 py-2">
+                        <span class="text-sm text-white" id="user-welcome">Welcome!</span>
+                        <button onclick="logout()" class="text-red-300 hover:text-red-100 p-1">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <div class="flex bg-white/10 backdrop-blur rounded-lg p-1 mb-6">
+                    <button onclick="showTab('main')" id="main-tab" class="flex-1 py-2 px-4 rounded-md text-white text-sm font-medium tab-active transition-all">
+                        <i class="fas fa-home mr-2"></i>Home
+                    </button>
+                    <button onclick="showTab('applications')" id="applications-tab" class="flex-1 py-2 px-4 rounded-md text-white text-sm font-medium transition-all">
+                        <i class="fas fa-list mr-2"></i>申請リスト
+                    </button>
+                    <button onclick="showTab('approval')" id="approval-tab" class="flex-1 py-2 px-4 rounded-md text-white text-sm font-medium transition-all">
+                        <i class="fas fa-vote-yea mr-2"></i>承認
+                    </button>
+                </div>
+
+                <!-- Main Tab Content -->
+                <div id="main-content" class="space-y-6">
+                    <!-- Success Message -->
+                    <div id="success-message" class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg text-center animate-pulse hidden">
+                        Transaction successful! 🎉
+                    </div>
+
+                    <!-- Give and Get Section -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Give Section -->
+                        <div class="bg-white rounded-2xl shadow-lg p-4">
+                            <div class="flex items-center mb-3">
+                                <i class="fas fa-heart text-green-600 mr-2"></i>
+                                <h3 class="text-sm font-semibold text-gray-800">Give to Community</h3>
+                            </div>
+                            <div class="space-y-3">
+                                <input type="number" id="give-amount" placeholder="星数" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-sm">
+                                <button onclick="handleGive()" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg transition-colors duration-200 text-sm">
+                                    Give <span id="give-display">0</span> Starr
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Get Section -->
+                        <div class="bg-white rounded-2xl shadow-lg p-4">
+                            <div class="flex items-center mb-3">
+                                <i class="fas fa-hand-holding-heart text-blue-600 mr-2"></i>
+                                <h3 class="text-sm font-semibold text-gray-800">Get from Community</h3>
+                            </div>
+                            <div class="space-y-3">
+                                <input type="number" id="get-amount" placeholder="星数" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                <textarea id="get-reason" placeholder="申請理由" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm h-16 resize-none"></textarea>
+                                <button onclick="handleGet()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition-colors duration-200 text-sm">
+                                    Get <span id="get-display">0</span> Starr
+                                </button>
+                                <div id="get-error" class="text-red-500 text-xs hidden">Amount exceeds available pool</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- User Requests Status -->
+                    <div id="user-requests" class="bg-white rounded-2xl shadow-lg p-6 hidden">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-clipboard-list mr-2 text-blue-600"></i>
+                            自分の申請状況
+                        </h3>
+                        <div id="requests-list" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Statistics -->
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <div class="flex items-center justify-center mb-4">
+                            <i class="fas fa-chart-bar text-purple-600 mr-2"></i>
+                            <h3 class="text-lg font-semibold text-gray-800">Community Impact</h3>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="text-center">
+                                <div id="total-given" class="text-2xl font-bold text-green-600">0</div>
+                                <div class="text-gray-500 text-sm">Total Given</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="total-received" class="text-2xl font-bold text-blue-600">0</div>
+                                <div class="text-gray-500 text-sm">Total Received</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Applications Tab Content -->
+                <div id="applications-content" class="space-y-6 hidden">
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-list-alt mr-2 text-blue-600"></i>
+                            全申請リスト
+                        </h3>
+                        <div id="all-applications-list" class="space-y-4"></div>
+                    </div>
+                </div>
+
+                <!-- Approval Tab Content -->
+                <div id="approval-content" class="space-y-6 hidden">
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-vote-yea mr-2 text-green-600"></i>
+                            承認投票 (Give履歴者限定)
+                        </h3>
+                        <div class="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+                            <p class="text-green-800 text-sm">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                申請の承認には5名以上の同意が必要です
+                            </p>
+                        </div>
+                        <div id="approval-applications-list" class="space-y-4"></div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="text-center mt-8 text-white text-sm">
+                    <p class="text-white">TABETEは、コミュニティで支え合うプラットフォームです。個人間での送金を目的としたサービスではなく、現在は少額での実証実験を行っております。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Modal -->
+        <div id="payment-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-2xl shadow-lg p-6 w-full max-w-md mx-4">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-credit-card mr-2"></i>
+                    決済情報入力
+                </h3>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">支払い金額</label>
+                        <div id="payment-amount" class="text-2xl font-bold text-blue-600">0 Starr</div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">カード番号</label>
+                        <input type="text" id="card-number" placeholder="4242 4242 4242 4242" value="4242 4242 4242 4242" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">有効期限</label>
+                            <input type="text" id="card-expiry" placeholder="MM/YY" value="12/25" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">CVC</label>
+                            <input type="text" id="card-cvc" placeholder="123" value="123" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">カード名義</label>
+                        <input type="text" id="card-name" placeholder="TARO YAMADA" value="TABETE USER" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                
+                <div class="flex space-x-4 mt-6">
+                    <button onclick="closePaymentModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg transition-colors duration-200">
+                        キャンセル
+                    </button>
+                    <button onclick="processPayment()" id="process-payment-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors duration-200">
+                        決済実行
+                    </button>
+                </div>
+                
+                <p class="text-xs text-gray-500 mt-4 text-center">
+                    テスト環境: 4242 4242 4242 4242 を使用してください
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let currentUser = null;
+        let isLoginMode = true;
+        let totalGiven = 0;  // Set to 0
+        let totalReceived = 0;  // Set to 0
+        let allApplications = [];
+        let userRequests = [];
+        let currentPaymentAmount = 0;
+        let currentTab = 'main';
+        let userGiveHistory = [];
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(() => {
+                document.getElementById('loading-screen').classList.add('hidden');
+                
+                const savedUser = localStorage.getItem('tabete_user');
+                if (savedUser) {
+                    currentUser = JSON.parse(savedUser);
+                    showMainScreen();
+                } else {
+                    document.getElementById('auth-screen').classList.remove('hidden');
+                }
+                
+                loadData();
+                setInterval(loadData, 5000);
+            }, 1500);
+
+            // Update display amounts on input
+            document.getElementById('give-amount').addEventListener('input', function() {
+                const amount = this.value || '0';
+                document.getElementById('give-display').textContent = amount;
+            });
+
+            document.getElementById('get-amount').addEventListener('input', function() {
+                const amount = this.value || '0';
+                document.getElementById('get-display').textContent = amount;
+            });
+        });
+
+        // Auth Functions
+        function showAuthForm(isLogin) {
+            isLoginMode = isLogin;
+            document.getElementById('welcome-card').classList.add('hidden');
+            document.getElementById('auth-form').classList.remove('hidden');
+            
+            const title = document.getElementById('auth-title');
+            const submit = document.getElementById('auth-submit');
+            const toggle = document.getElementById('auth-toggle');
+            const confirm = document.getElementById('auth-confirm');
+            
+            if (isLogin) {
+                title.textContent = 'Login';
+                submit.textContent = 'Login';
+                toggle.textContent = "Don't have an account? Sign up";
+                confirm.classList.add('hidden');
+            } else {
+                title.textContent = 'Sign Up';
+                submit.textContent = 'Sign Up';
+                toggle.textContent = 'Already have an account? Login';
+                confirm.classList.remove('hidden');
+            }
+        }
+
+        function showWelcome() {
+            document.getElementById('auth-form').classList.add('hidden');
+            document.getElementById('welcome-card').classList.remove('hidden');
+        }
+
+        function toggleAuthMode() {
+            showAuthForm(!isLoginMode);
+        }
+
+        async function handleAuth() {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const confirm = document.getElementById('auth-confirm').value;
+
+            if (!email || !password) {
+                alert('メールアドレスとパスワードを入力してください');
+                return;
+            }
+
+            if (!isLoginMode && password !== confirm) {
+                alert('パスワードが一致しません');
+                return;
+            }
+
+            const submit = document.getElementById('auth-submit');
+            submit.textContent = 'Processing...';
+            submit.disabled = true;
+
+            try {
+                await new Promise(resolve => setTimeout(resolve, 1000));
+
+                const userData = {
+                    uid: 'user_' + email.replace(/[^a-zA-Z0-9]/g, '_'),
+                    email: email,
+                    displayName: email.split('@')[0]
+                };
+
+                currentUser = userData;
+                localStorage.setItem('tabete_user', JSON.stringify(userData));
+                
+                showMainScreen();
+                showSuccessMessage();
+            } catch (error) {
+                alert('認証エラーが発生しました');
+            }
+
+            submit.textContent = isLoginMode ? 'Login' : 'Sign Up';
+            submit.disabled = false;
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('tabete_user');
+            document.getElementById('main-screen').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            showWelcome();
+        }
+
+        function showMainScreen() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-screen').classList.remove('hidden');
+            
+            document.getElementById('user-welcome').textContent = `Welcome, ${currentUser.displayName}!`;
+            
+            updateDisplay();
+            showTab('main');
+        }
+
+        // Tab Navigation
+        function showTab(tabName) {
+            currentTab = tabName;
+            
+            // Hide all content
+            document.getElementById('main-content').classList.add('hidden');
+            document.getElementById('applications-content').classList.add('hidden');
+            document.getElementById('approval-content').classList.add('hidden');
+            
+            // Remove active class from all tabs
+            document.getElementById('main-tab').classList.remove('tab-active');
+            document.getElementById('applications-tab').classList.remove('tab-active');
+            document.getElementById('approval-tab').classList.remove('tab-active');
+            
+            // Show selected content and activate tab
+            switch(tabName) {
+                case 'main':
+                    document.getElementById('main-content').classList.remove('hidden');
+                    document.getElementById('main-tab').classList.add('tab-active');
+                    break;
+                case 'applications':
+                    document.getElementById('applications-content').classList.remove('hidden');
+                    document.getElementById('applications-tab').classList.add('tab-active');
+                    updateApplicationsList();
+                    break;
+                case 'approval':
+                    document.getElementById('approval-content').classList.remove('hidden');
+                    document.getElementById('approval-tab').classList.add('tab-active');
+                    updateApprovalList();
+                    break;
+            }
+        }
+
+        // Data Functions
+        async function loadData() {
+            try {
+                const applicationsData = localStorage.getItem('applications_data');
+                if (applicationsData) {
+                    allApplications = JSON.parse(applicationsData);
+                    
+                    if (currentUser) {
+                        userRequests = allApplications.filter(r => r.userId === currentUser.uid);
+                    }
+                }
+
+                const giveHistoryData = localStorage.getItem('give_history');
+                if (giveHistoryData) {
+                    userGiveHistory = JSON.parse(giveHistoryData).filter(g => g.userId === currentUser?.uid) || [];
+                }
+
+                updateDisplay();
+            } catch (error) {
+                console.error('Data loading error:', error);
+            }
+        }
+
+        function updateDisplay() {
+            // Ensure statistics always show 0
+            document.getElementById('total-given').textContent = '0';
+            document.getElementById('total-received').textContent = '0';
+            
+            updateUserRequests();
+            
+            if (currentTab === 'applications') {
+                updateApplicationsList();
+            }
+            if (currentTab === 'approval') {
+                updateApprovalList();
+            }
+        }
+
+        function updateUserRequests() {
+            const container = document.getElementById('user-requests');
+            const list = document.getElementById('requests-list');
+            
+            if (userRequests.length > 0) {
+                container.classList.remove('hidden');
+                list.innerHTML = userRequests.slice(-3).reverse().map(request => `
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <p class="font-semibold text-lg">${request.amount} Starr</p>
+                                <p class="text-sm text-gray-600 mt-1">${request.reason || '理由なし'}</p>
+                                <p class="text-xs text-gray-500 mt-2">${new Date(request.createdAt).toLocaleDateString('ja-JP')}</p>
+                            </div>
+                            <div class="ml-4">
+                                <span class="px-3 py-1 rounded-full text-sm font-medium ${getStatusBadgeClass(request.status)}">
+                                    ${getStatusText(request.status)} ${request.approvals ? `(${request.approvals.length}/5)` : ''}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function updateApplicationsList() {
+            const list = document.getElementById('all-applications-list');
+            
+            if (allApplications.length === 0) {
+                list.innerHTML = '<p class="text-gray-500 text-center py-8">現在申請はありません</p>';
+                return;
+            }
+
+            list.innerHTML = allApplications.slice().reverse().map(app => `
+                <div class="border border-gray-200 rounded-lg p-4">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <span class="font-semibold text-lg">${app.amount} Starr</span>
+                                <span class="ml-2 px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(app.status)}">
+                                    ${getStatusText(app.status)}
+                                </span>
+                            </div>
+                            <p class="text-sm text-gray-600 mb-1"><strong>申請者:</strong> ${app.userEmail}</p>
+                            <p class="text-sm text-gray-600 mb-2"><strong>理由:</strong> ${app.reason || '理由なし'}</p>
+                            <p class="text-xs text-gray-500">${new Date(app.createdAt).toLocaleDateString('ja-JP')}</p>
+                            ${app.status === 'pending' && app.approvals ? `
+                                <div class="mt-2">
+                                    <p class="text-xs text-blue-600">承認数: ${app.approvals.length}/5</p>
+                                    ${app.approvals.length > 0 ? `<p class="text-xs text-gray-500">承認者: ${app.approvals.map(a => a.email).join(', ')}</p>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateApprovalList() {
+            const list = document.getElementById('approval-applications-list');
+            const pendingApps = allApplications.filter(app => app.status === 'pending');
+
+            if (pendingApps.length === 0) {
+                list.innerHTML = '<p class="text-gray-500 text-center py-8">承認待ちの申請はありません</p>';
+                return;
+            }
+
+            list.innerHTML = pendingApps.map(app => {
+                const userHasApproved = app.approvals?.some(a => a.userId === currentUser.uid) || false;
+                const approvalCount = app.approvals?.length || 0;
+                
+                return `
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center mb-2">
+                                    <span class="font-semibold text-lg">${app.amount} Starr</span>
+                                    <span class="ml-2 px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                        承認待ち (${approvalCount}/5)
+                                    </span>
+                                </div>
+                                <p class="text-sm text-gray-600 mb-1"><strong>申請者:</strong> ${app.userEmail}</p>
+                                <p class="text-sm text-gray-600 mb-2"><strong>理由:</strong> ${app.reason || '理由なし'}</p>
+                                <p class="text-xs text-gray-500 mb-3">${new Date(app.createdAt).toLocaleDateString('ja-JP')}</p>
+                                ${approvalCount > 0 ? `
+                                    <div class="mb-3">
+                                        <p class="text-xs text-blue-600 mb-1">承認者 (${approvalCount}名):</p>
+                                        <p class="text-xs text-gray-500">${app.approvals.map(a => a.email).join(', ')}</p>
+                                    </div>
+                                ` : ''}
+                                
+                                <div class="flex space-x-2">
+                                    ${userHasApproved ? 
+                                        `<span class="px-3 py-1 rounded-lg bg-green-100 text-green-800 text-sm">承認済み</span>` :
+                                        `<button onclick="approveApplication('${app.id}')" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors">
+                                            <i class="fas fa-thumbs-up mr-1"></i>承認する
+                                        </button>`
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getStatusBadgeClass(status) {
+            switch(status) {
+                case 'pending': return 'bg-yellow-100 text-yellow-800';
+                case 'approved': return 'bg-green-100 text-green-800';
+                case 'rejected': return 'bg-red-100 text-red-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        function getStatusText(status) {
+            switch(status) {
+                case 'pending': return '承認待ち';
+                case 'approved': return '承認済み';
+                case 'rejected': return '却下';
+                default: return '不明';
+            }
+        }
+
+        // Action Functions
+        function handleGive() {
+            if (!currentUser) {
+                alert('ログインが必要です');
+                return;
+            }
+
+            const amount = document.getElementById('give-amount').value;
+            if (!amount || amount <= 0) {
+                alert('有効な金額を入力してください');
+                return;
+            }
+
+            currentPaymentAmount = parseInt(amount);
+            document.getElementById('payment-amount').textContent = `${currentPaymentAmount} Starr`;
+            document.getElementById('payment-modal').classList.remove('hidden');
+            document.getElementById('give-amount').value = '';
+            document.getElementById('give-display').textContent = '0';
+        }
+
+        function handleGet() {
+            if (!currentUser) {
+                alert('ログインが必要です');
+                return;
+            }
+
+            const amount = document.getElementById('get-amount').value;
+            const reason = document.getElementById('get-reason').value;
+            
+            if (!amount || amount <= 0) {
+                alert('有効な金額を入力してください');
+                return;
+            }
+
+            if (!reason.trim()) {
+                alert('申請理由を入力してください');
+                return;
+            }
+
+            const application = {
+                id: Date.now().toString(),
+                userId: currentUser.uid,
+                userEmail: currentUser.email,
+                amount: parseInt(amount),
+                reason: reason.trim(),
+                status: 'pending',
+                type: 'get',
+                createdAt: new Date().toISOString(),
+                approvals: []
+            };
+
+            allApplications.push(application);
+            userRequests.push(application);
+            saveApplicationsData();
+
+            document.getElementById('get-amount').value = '';
+            document.getElementById('get-reason').value = '';
+            document.getElementById('get-display').textContent = '0';
+
+            alert(`${parseInt(amount)} Starrの受取申請を送信しました。コミュニティの承認をお待ちください。`);
+            updateDisplay();
+        }
+
+        function approveApplication(appId) {
+            const app = allApplications.find(a => a.id === appId);
+            if (!app) return;
+
+            if (app.userId === currentUser.uid) {
+                alert('自分の申請には承認できません');
+                return;
+            }
+
+            if (app.approvals?.some(a => a.userId === currentUser.uid)) {
+                alert('既に承認済みです');
+                return;
+            }
+
+            if (!app.approvals) {
+                app.approvals = [];
+            }
+
+            app.approvals.push({
+                userId: currentUser.uid,
+                email: currentUser.email,
+                timestamp: new Date().toISOString()
+            });
+
+            // Check if we have 5 approvals
+            if (app.approvals.length >= 5) {
+                app.status = 'approved';
+                alert(`申請が承認されました！${app.amount} Starrが承認され、申請者に送金されます。`);
+            } else {
+                alert(`承認しました。(${app.approvals.length}/5) あと${5 - app.approvals.length}名の承認が必要です。`);
+            }
+
+            // Update user requests if it's the current user's request
+            if (app.userId === currentUser.uid) {
+                const userReqIndex = userRequests.findIndex(r => r.id === appId);
+                if (userReqIndex !== -1) {
+                    userRequests[userReqIndex] = app;
+                }
+            }
+
+            saveApplicationsData();
+            updateDisplay();
+        }
+
+        // Payment Functions
+        function closePaymentModal() {
+            document.getElementById('payment-modal').classList.add('hidden');
+        }
+
+        async function processPayment() {
+            const btn = document.getElementById('process-payment-btn');
+            btn.textContent = '処理中...';
+            btn.disabled = true;
+
+            try {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+
+                // Add to give history
+                const giveRecord = {
+                    userId: currentUser.uid,
+                    userEmail: currentUser.email,
+                    amount: currentPaymentAmount,
+                    timestamp: new Date().toISOString()
+                };
+
+                userGiveHistory.push(giveRecord);
+                saveGiveHistory();
+
+                closePaymentModal();
+                showSuccessMessage();
+                updateDisplay();
+            } catch (error) {
+                alert('決済処理中にエラーが発生しました: ' + error.message);
+            }
+
+            btn.textContent = '決済実行';
+            btn.disabled = false;
+        }
+
+        // Utility Functions
+        function saveApplicationsData() {
+            localStorage.setItem('applications_data', JSON.stringify(allApplications));
+        }
+
+        function saveGiveHistory() {
+            const allGiveHistory = JSON.parse(localStorage.getItem('give_history') || '[]');
+            const updatedHistory = allGiveHistory.filter(g => g.userId !== currentUser.uid).concat(userGiveHistory);
+            localStorage.setItem('give_history', JSON.stringify(updatedHistory));
+        }
+
+        function showSuccessMessage() {
+            const msg = document.getElementById('success-message');
+            msg.classList.remove('hidden');
+            setTimeout(() => {
+                msg.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
